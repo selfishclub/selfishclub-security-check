@@ -68,12 +68,18 @@ if [ -f package.json ]; then
   # E2
   lk=$(git ls-files package-lock.json pnpm-lock.yaml yarn.lock bun.lockb | head -1)
   [ -n "$lk" ] && row E2 "lockfile 커밋" "통과" "$lk" || row E2 "lockfile 커밋" "실패" "추적되는 lockfile 없음"
-  # E3 (기준선은 13-latest.md 와 대조 — 여기선 버전만)
+  # E3 — 설치된 next 를 references/13-latest.md 의 기준선(같은 메이저)과 비교
   nv=$(node -p "require('next/package.json').version" 2>/dev/null)
-  [ -n "$nv" ] && row E3 "next 버전" "대조 필요" "next@$nv → 13-latest.md 기준선·Advisory 조회" || row E3 "next 버전" "해당 없음" "next 미사용"
-  # E5
+  if [ -n "$nv" ]; then
+    maj=${nv%%.*}; LATEST="$(dirname "$0")/../references/13-latest.md"
+    base=$(grep -E "^\| Next\.js $maj 계열" "$LATEST" 2>/dev/null | grep -oE '≥ [0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9.]+' | head -1)
+    if [ -z "$base" ]; then row E3 "next 버전" "실패" "next@$nv — 지원 종료 메이저(13-latest.md 기준선 없음)"
+    elif [ "$(printf '%s\n%s\n' "$base" "$nv" | sort -V | head -1)" = "$base" ]; then row E3 "next 버전" "통과" "next@$nv ≥ 기준선 $base (기준일: $(grep -oE '기준일: [0-9-]+' "$LATEST" | head -1 | cut -d' ' -f2)) — Advisory API 로 재확인"
+    else row E3 "next 버전" "실패" "next@$nv < 기준선 $base → R4"; fi
+  else row E3 "next 버전" "해당 없음" "next 미사용"; fi
+  # E5 — 스크립트로는 정당성을 판단할 수 없어 목록만 (사람이 왜 쓰는지 확인)
   e5=$(npm query ':attr(scripts,[postinstall]),:attr(scripts,[preinstall]),:attr(scripts,[install])' 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).map(p=>p.name+'@'+p.version).join(' '))}catch{console.log('')}})")
-  [ -n "$e5" ] && row E5 "설치 스크립트 있는 의존성" "확인 필요" "$(echo "$e5" | cut -c1-200)" || row E5 "설치 스크립트 있는 의존성" "통과" "없음"
+  [ -n "$e5" ] && row E5 "설치 스크립트 있는 의존성" "확인 불가" "목록: $(echo "$e5" | cut -c1-180) — 왜 쓰는지 아는 패키지면 통과로" || row E5 "설치 스크립트 있는 의존성" "통과" "없음"
 else
   row E1 "npm audit" "해당 없음" "package.json 없음"
 fi
@@ -89,11 +95,11 @@ else row G4 "settings.local.json 키 값" "통과" "파일 없음"; fi
 
 # G5
 last=$(ls -t docs/security/*.md 2>/dev/null | head -1)
-[ -n "$last" ] && row G5 "최근 점검 보고서" "통과" "$last" || row G5 "최근 점검 보고서" "첫 점검" "docs/security 없음"
+[ -n "$last" ] && row G5 "최근 점검 보고서" "통과" "$last" || row G5 "최근 점검 보고서" "실패" "첫 점검 — docs/security 없음, 모드 ③ 으로 주간 점검 설정"
 
-# G6
+# G6 — 삭제 커밋의 정당성은 스크립트가 모른다. 목록만
 g6=$(git log --since=60.days --diff-filter=D --format='%h %s' 2>/dev/null | head -3 | tr '\n' ';')
-[ -n "$g6" ] && row G6 "최근 삭제 커밋" "확인 필요" "$(echo "$g6" | cut -c1-160)" || row G6 "최근 삭제 커밋" "통과" "60일 내 없음"
+[ -n "$g6" ] && row G6 "최근 삭제 커밋" "확인 불가" "목록: $(echo "$g6" | cut -c1-150) — 설명 있는 커밋이면 통과로" || row G6 "최근 삭제 커밋" "통과" "60일 내 없음"
 
 echo
 echo "나머지 항목(B 배포 사이트 · C Supabase REST · D · F)은 references/20-commands.md 로 개별 실행."
