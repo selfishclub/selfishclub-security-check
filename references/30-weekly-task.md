@@ -26,10 +26,11 @@
 세션에서 자연어로 요청하거나 `scheduled-tasks` MCP(`create_scheduled_task`)를 쓴다. 프롬프트는 아래 템플릿을 **그대로** 쓴다. 이 문장이 SKILL.md 의 「자동 모드」절을 발동시킨다.
 
 ```
-sponge-security-check 자동 모드로 점검.
+selfishclub-security-check 자동 모드로 점검.
 
-이 폴더의 프로젝트를 sponge-security-check 스킬의 자동 모드 규칙대로 점검한다.
-- 읽기 전용. 파일 수정·커밋·삭제·설정 변경·브라우저 조작·웹 검색을 하지 않는다.
+이 폴더의 프로젝트를 selfishclub-security-check 스킬의 자동 모드 규칙대로 점검한다.
+- 읽기 전용. 파일 수정·커밋·삭제·설정 변경·브라우저 조작·웹 검색을 하지 않는다. 단 스킬의 scripts/live.mjs(공식 주소 실시간 조회)는 돌린다.
+- 보고서에 「최신 공지」 절(우리 스택에 걸리는 새 보안 공지)을 넣는다.
 - 유일한 쓰기는 docs/security/YYYY-MM-DD.md (오늘 날짜) 보고서 한 파일이다.
 - docs/security/ 에 이전 보고서가 있으면 마지막 것과 비교해 "새로 생김 / 해결됨 / 그대로"를 적는다.
 - 비밀값·연락처는 앞 6자만 적는다. docs/security/ 가 없으면 만든다. 임시 파일은 /tmp 에만.

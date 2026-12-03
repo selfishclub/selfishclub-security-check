@@ -6,7 +6,7 @@
 ```bash
 cat >> .gitignore <<'EOF'
 
-# secrets & tool state (sponge-security-check R1)
+# secrets & tool state (selfishclub-security-check R1)
 .env
 .env.*
 !.env.example
@@ -40,7 +40,8 @@ revoke all on table public.<표> from anon, authenticated;
 
 ## R4 · 의존성 업데이트 (E1·E3)
 ```bash
-npm install next@<13-latest 기준선>     # 프레임워크 먼저
+npm install next@<live.mjs L1 의 고친 버전 중 같은 메이저>     # 프레임워크 먼저 (오프라인이면 13-latest 예비 기준선)
+npm install <패키지>@<버전>            # live.mjs L1 「올릴 버전」(알려진 취약점 0 을 확인한 버전). 버전이 고정(^ 없음)된 패키지도 이렇게 올린다
 npm audit fix                          # --force 는 쓰지 않는다. 남는 것은 목록으로 보고
 npm run build                          # 빌드가 깨지면 되돌리고 보고
 ```
@@ -67,13 +68,13 @@ async headers() {
 커밋: `보안: 응답 헤더 4종 + 어드민 noindex`
 
 ## R6 · 공개 쓰기 API 입력 검사 + 속도 제한 + 허니팟 (B5)
-라우트 맨 앞에: 메서드 검사(405) → 본문 크기 상한(예: 4KB) → 허용 필드만 추출(zod 등, 나머지 버림) → 길이·형식 → 허니팟 필드(`website`)가 채워졌으면 200 으로 조용히 무시 → IP 기준 10분 5회. 참고 구현은 admin-kit `references/23-impl-api.md`.
+라우트 맨 앞에: 메서드 검사(405) → 본문 크기 상한(예: 4KB) → 허용 필드만 추출(zod 등, 나머지 버림) → 길이·형식 → 허니팟 필드(`website`)가 채워졌으면 200 으로 조용히 무시 → IP 기준 10분 5회. 참고 구현은 .
 커밋: `보안: <라우트> 입력 검사·속도 제한·허니팟`
 
 ## R7 · CLAUDE.md 보안 규칙 블록 (G3)
 없으면 만들고, 있으면 아래 절을 덧붙인다.
 ```markdown
-## 보안 규칙 (sponge-security-check)
+## 보안 규칙 (selfishclub-security-check)
 - 키·비밀번호·토큰을 코드·문서·커밋 메시지에 쓰지 않는다. 값은 .env.local, 코드는 process.env.<이름>.
 - .env*, .claude/settings.local.json, .vercel 은 커밋하지 않는다. 커밋 전 git diff --cached 로 확인.
 - 키가 필요하면 값을 묻지 말고 변수 이름만 정한 뒤 사용자에게 .env.local 에 넣으라고 한다.
@@ -103,3 +104,23 @@ alter table public.<신청표>
 
 ## 레시피에 없는 것 (사용자가 직접)
 키 재발급 · 2FA · 저장소 public/private 전환 · Vercel 환경변수 타입·범위 · Deployment Protection · Supabase Auth 설정 · 버킷 공개 여부 · 테스트 데이터 삭제 · OAuth 통합 해제. 보고서 5절에 링크와 화면 이름을 적어 준다. 브라우저를 열어 그 화면까지는 같이 간다(값 입력 직전에 멈춘다).
+
+## R10 · 서버 키를 서버 전용으로 (A4 · A7)
+1. 변수 이름에서 `NEXT_PUBLIC_`(`VITE_`·`REACT_APP_`)을 뗀다: `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` → `SUPABASE_SERVICE_ROLE_KEY`. 코드 · `.env.example` 의 이름을 바꾸고, 값은 사용자가 `.env.local` 과 배포 환경변수에 새 이름으로 넣는다(이미 샜으면 **재발급한 새 값**으로).
+2. 서버 키를 쓰는 파일 맨 위에 `import "server-only";`(없으면 `npm install server-only`). 브라우저 컴포넌트(`"use client"`)는 이 파일을 직접 부르지 않고 API 라우트(`app/api/…/route.ts`)를 `fetch` 한다.
+3. 확인: `grep -rnE "NEXT_PUBLIC_[A-Z_]*(SERVICE|SECRET)" --exclude-dir=node_modules .` → 0, `npm run build` 통과(server-only 가 잘못된 import 를 빌드에서 막는다).
+커밋: `보안: 서버 키를 서버 전용 변수 · 파일로 분리`
+**재발급 없이는 미완** — 예전 값은 이미 브라우저 번들 · 이력에 있다.
+
+## R11 · 요청 내용을 로그에 찍지 않기 (D4 · F7)
+`console.log(body)`·`console.log(req.body)` 줄을 지우거나 `console.log("[apply] 받음", { keys: Object.keys(body) })` 처럼 **칸 이름만** 남긴다. 이름 · 연락처 · 토큰 값은 찍지 않는다.
+커밋: `보안: 신청 내용 로그 제거`
+
+## R12 · 관리 화면에 로그인 확인 (B3 · B3c)
+`middleware.ts`(Next.js 16 은 `proxy.ts`)에서 `/admin`·`/api/admin` 으로 오는 요청에 로그인 세션(또는 관리자 쿠키)이 없으면 401 · 로그인 화면으로 보낸다. 쓰는 인증 도구(Supabase Auth · better-auth · Clerk 등)의 공식 예시를 따른다. 관리 API 라우트 안에도 같은 확인을 한 줄 더 둔다(미들웨어만 믿지 않는다).
+확인: 로그아웃 상태로 `/admin` · `/api/admin/*` → 401 또는 로그인 화면.
+커밋: `보안: 관리 화면 · API 로그인 확인`
+
+## R13 · 공개 저장소에서 보고서 빼기 (G1 이 public 일 때)
+`.gitignore` 에 `docs/security/` 를 더하고, 이미 올라간 보고서는 `git rm --cached -r docs/security`. 보고서는 이 컴퓨터에만 남는다. 이미 공개된 보고서에 적힌 약점은 고친 뒤에야 안전하다.
+커밋: `보안: 점검 보고서를 공개 저장소에서 제외`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sponge-security-check 정합성 검사. 실패하면 exit 1.
+# selfishclub-security-check 정합성 검사. 실패하면 exit 1.
 set -u
 cd "$(dirname "$0")/.."
 fail=0
@@ -7,7 +7,7 @@ say(){ echo "✗ $1"; fail=1; }
 
 # 1. frontmatter
 head -1 SKILL.md | grep -q '^---$' || say "SKILL.md frontmatter 없음"
-grep -q '^name: sponge-security-check$' SKILL.md || say "SKILL.md name 불일치"
+grep -q '^name: selfishclub-security-check$' SKILL.md || say "SKILL.md name 불일치"
 grep -q '^description: .\{80,\}' SKILL.md || say "SKILL.md description 80자 미만"
 grep -q '^license:' SKILL.md || say "SKILL.md license 없음"
 grep -q '^version:' SKILL.md || say "SKILL.md version 없음"
@@ -21,10 +21,16 @@ done
 grep -q "references/21-splinter.sql" SKILL.md || say "SKILL.md가 references/21-splinter.sql 를 언급하지 않음"
 for s in scan check; do [ -x "scripts/$s.sh" ] || say "scripts/$s.sh 없거나 실행 권한 없음"; done
 bash -n scripts/scan.sh || say "scan.sh 문법 오류"
+[ -f scripts/live.mjs ] || say "scripts/live.mjs 없음"
+node --check scripts/live.mjs 2>/dev/null || say "live.mjs 문법 오류"
+grep -q "scripts/live.mjs" SKILL.md || say "SKILL.md가 scripts/live.mjs 를 언급하지 않음"
+# live.mjs 는 정해진 공식 주소만 부른다 — 목록 밖 주소가 들어오면 실패
+other=$(grep -oE "https://[a-z0-9.-]+" scripts/live.mjs | sort -u | grep -vE '//(api\.osv\.dev|registry\.npmjs\.org|api\.github\.com|nextjs\.org|vercel\.com|supabase\.com|nodejs\.org|raw\.githubusercontent\.com)$')
+[ -z "$other" ] || say "live.mjs 에 허용 목록 밖 주소: $other"
 
 # 3. 개인·브랜드 식별 문자열
 BAN='vetd|first100|G-SJH91732LJ|tvrmejtgyjxmklytuzmb|zemma'
-if grep -rniE "$BAN" SKILL.md references CHANGELOG.md scripts/scan.sh >/dev/null; then
+if grep -rniE "$BAN" SKILL.md references CHANGELOG.md scripts/scan.sh scripts/live.mjs >/dev/null; then
   grep -rniE "$BAN" SKILL.md references CHANGELOG.md scripts/scan.sh | head -5
   say "금지 문자열 발견 (위)"
 fi
